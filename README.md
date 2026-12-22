@@ -1,6 +1,6 @@
 # Snap
 
-Vanish from your video call with a finger snap. A browser extension for calls in the browser: Google Meet, Zoom, Teams, Instagram, Messenger (on facebook.com or messenger.com), and Snapchat.
+Vanish from your video call with a finger snap. A browser extension for calls in the browser: Google Meet, Zoom, Teams, Instagram, Messenger (on facebook.com or messenger.com), Snapchat, WhatsApp Web, and Discord.
 
 - **Snap your fingers:** you crumble into particles.
 - **Draw circles in the air with your palm** (about two turns): a ring of sparks opens around you, follows you, and shuts with you gone.
