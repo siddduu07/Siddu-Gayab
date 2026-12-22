@@ -31,6 +31,7 @@
   <button id="room" hidden>Save empty room</button>
   <button id="snap" hidden disabled>Snap</button>
   <button id="ninja" hidden disabled>Ninja smoke</button>
+  <button id="portal" hidden disabled>Spark portal</button>
 </div>
 <div class="row"><label>Sound effects <input id="vol" type="range" min="0" max="1" step=".05" value=".6"></label></div>
 <div class="row" id="mic" hidden>
@@ -38,6 +39,7 @@
   <label>Mic <meter id="level" min="0" max="1"></meter></label>
 </div>
 <video id="v" playsinline muted hidden></video>
+<script src="extension/snap-hands.js"></script>
 <script src="extension/snap-engine.js"></script>
 <script>
 'use strict';
@@ -47,7 +49,7 @@ const pause = ms => new Promise(r => setTimeout(r, ms));
 
 function begin(src, w, h) {
   engine = new SnapEngine($('out'), w, h); source = src; $('stage').style.aspectRatio = w + '/' + h;
-  $('start').hidden = $('demo').hidden = true; $('room').hidden = $('snap').hidden = $('ninja').hidden = false; engine.onHandsUp = () => { if (!saving) go(true); }; $('room').className = 'main';
+  $('start').hidden = $('demo').hidden = true; $('room').hidden = $('snap').hidden = $('ninja').hidden = $('portal').hidden = false; engine.onPose = kind => { if (!saving) go(kind); }; $('room').className = 'main';
   requestAnimationFrame(function loop(t) { requestAnimationFrame(loop); if (demo) demo.draw(t); if (demo || source.readyState >= 2) engine.render(source, t); });
 }
 $('start').onclick = async () => {
@@ -64,15 +66,15 @@ $('start').onclick = async () => {
   } catch { say('Camera is on, but not the microphone, so use the Snap button. Press “Save empty room” first.'); }
 };
 $('room').onclick = async () => {
-  if (saving) return; saving = true; $('room').disabled = $('snap').disabled = $('ninja').disabled = true; if (engine.gone) engine.toggle();
+  if (saving) return; saving = true; $('room').disabled = $('snap').disabled = $('ninja').disabled = $('portal').disabled = true; if (engine.gone) engine.toggle();
   say('Step out of view and keep the laptop still.'); if (demo) demo.away = true;
   for (let i = demo ? 1 : 6; i > 0; i--) { $('count').textContent = i; await pause(1000); } $('count').textContent = '';
   const moved = await engine.saveRoom(); if (demo) demo.away = false;
-  saving = false; $('room').disabled = $('snap').disabled = $('ninja').disabled = false; $('room').textContent = 'Retake empty room'; $('room').className = ''; $('snap').className = 'main';
-  say(moved > .02 ? 'Something moved while saving. Retake it with nobody in view.' : 'Room saved. Come back, then snap your fingers, or raise both hands beside your head.');
+  saving = false; $('room').disabled = $('snap').disabled = $('ninja').disabled = $('portal').disabled = false; $('room').textContent = 'Retake empty room'; $('room').className = ''; $('snap').className = 'main';
+  say(moved > .02 ? 'Something moved while saving. Retake it with nobody in view.' : 'Room saved. Come back, then snap your fingers, hold the ninja pose, or hold up an open palm beside your head.');
 };
-function go(ninja) { if (saving || !engine || !engine.toggle(ninja === true)) return; sounds.volume = +$('vol').value; sounds.play(ninja === true ? 'smoke' : 'dust', !engine.gone); $('snap').textContent = engine.gone ? 'Snap back' : 'Snap'; say(engine.gone ? 'You’re gone. Snap or raise both hands to come back.' : engine.moved > .7 ? 'The view has changed a lot. Retake the empty room.' : 'You’re back.'); }
-$('snap').onclick = () => go(); $('ninja').onclick = () => { if (demo) { demo.hands = true; setTimeout(() => { demo.hands = false; }, 900); } else go(true); }; $('sens').oninput = e => ears && ears.setSensitivity(+e.target.value);
+function go(kind = 'dust') { if (saving || !engine || !engine.toggle(kind)) return; sounds.volume = +$('vol').value; sounds.play(kind, !engine.gone); $('snap').textContent = engine.gone ? 'Snap back' : 'Snap'; say(engine.gone ? 'You’re gone. Snap or repeat a pose to come back.' : engine.moved > .7 ? 'The view has changed a lot. Retake the empty room.' : 'You’re back.'); }
+$('snap').onclick = () => go(); $('ninja').onclick = () => go('smoke'); $('portal').onclick = () => go('portal'); $('sens').oninput = e => ears && ears.setSensitivity(+e.target.value);
 addEventListener('keydown', e => { if (e.code === 'Space' && !e.repeat && !/BUTTON|INPUT/.test(e.target.tagName)) { e.preventDefault(); go(); } });
 
 /* A drawn room and person, for trying the effect with no camera. The light shifts when the person is in view, as on a real webcam. */
@@ -80,7 +82,7 @@ $('demo').onclick = () => {
   const c = Object.assign(document.createElement('canvas'), { width: 1280, height: 720 }), x = c.getContext('2d', { willReadFrequently: false });
   const noise = Object.assign(document.createElement('canvas'), { width: 256, height: 256 }), nx = noise.getContext('2d'), im = nx.createImageData(256, 256);
   for (let i = 0; i < im.data.length; i += 4) { im.data[i] = im.data[i + 1] = im.data[i + 2] = Math.random() * 255; im.data[i + 3] = 10; } nx.putImageData(im, 0, 0);
-  demo = { away: false, hands: false, arm: 0, draw(t) {
+  demo = { away: false, draw(t) {
     const g = x.createLinearGradient(0, 0, 1280, 720); g.addColorStop(0, '#d9d4cc'); g.addColorStop(1, '#a9a49e'); x.fillStyle = g; x.fillRect(0, 0, 1280, 720);
     x.fillStyle = '#7d5a3c'; x.fillRect(0, 610, 1280, 110); x.fillStyle = '#e9eef2'; x.fillRect(930, 60, 270, 380); x.fillStyle = '#9fc3dd'; x.fillRect(945, 75, 240, 350);
     x.fillStyle = '#4c6b4f'; x.fillRect(120, 330, 26, 280); x.beginPath(); x.arc(133, 300, 85, 0, 7); x.fill();
@@ -88,8 +90,6 @@ $('demo').onclick = () => {
       const s = Math.sin(t / 900) * 22; x.fillStyle = '#27364a'; x.beginPath(); x.roundRect(410 + s, 430, 460, 330, 120); x.fill(); x.fillStyle = '#c98f6b'; x.fillRect(595 + s, 370, 90, 90);
       x.beginPath(); x.ellipse(640 + s, 280, 98, 128, 0, 0, 7); x.fill(); x.fillStyle = '#2b1d16'; x.beginPath(); x.ellipse(640 + s, 215, 106, 82, 0, Math.PI, 0); x.fill();
       x.fillRect(598 + s, 268, 20, 9); x.fillRect(662 + s, 268, 20, 9); x.fillStyle = '#8b4a3b'; x.fillRect(612 + s, 345, 56, 8);
-      this.arm += ((this.hands ? 1 : 0) - this.arm) * .25; const y = 700 - 480 * this.arm;
-      if (this.arm > .02) for (const d of [-1, 1]) { x.strokeStyle = '#27364a'; x.lineCap = 'round'; x.lineWidth = 74; x.beginPath(); x.moveTo(640 + s + d * 190, 520); x.lineTo(640 + s + d * 265, y + 120); x.stroke(); x.fillStyle = '#c98f6b'; x.beginPath(); x.ellipse(640 + s + d * 262, y + 30, 40, 58, 0, 0, 7); x.fill(); }
       x.fillStyle = 'rgba(0,0,0,.09)'; x.fillRect(0, 0, 1280, 720);
     }
     x.save(); x.translate(-Math.random() * 256, -Math.random() * 256); x.fillStyle = x.createPattern(noise, 'repeat'); x.fillRect(0, 0, 1600, 1000); x.restore();

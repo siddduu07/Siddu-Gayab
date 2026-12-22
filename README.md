@@ -3,8 +3,9 @@
 Vanish from your video call with a finger snap. A browser extension for Google Meet, and for Zoom and Teams in the browser.
 
 - **Snap your fingers:** you crumble into particles.
-- **Raise both hands beside your head:** you vanish in ninja smoke.
-- Do either one again to come back.
+- **Ninja pose** (hands clasped at your chest, both index fingers pointing up): you vanish in a puff of smoke.
+- **Open palm beside your head, fingers spread:** a ring of sparks opens around you and shuts with you gone.
+- Do any of them again to come back. Each has its own sound, which only you hear.
 
 All the effects, sounds and detection are our own code. Nothing is downloaded, and your camera and mic are processed only on your computer.
 
@@ -22,12 +23,13 @@ The browser runs the extension from that folder, so don't move or delete it.
 
 1. Open your call in the browser and turn on your camera. Reload the page if it was already open.
 2. Click the Snap icon, press **Save empty room**, and step out of view until the countdown ends.
-3. Come back and snap, or raise both hands.
+3. Come back and snap, or hold one of the hand poses still for a moment.
 
 | Shortcut (Mac) | Windows / Linux | Does |
 | --- | --- | --- |
 | Option+Shift+S | Alt+Shift+S | Snap |
 | Option+Shift+N | Alt+Shift+N | Ninja smoke |
+| Option+Shift+P | Alt+Shift+P | Spark portal |
 | Option+Shift+R | Alt+Shift+R | Save the empty room |
 
 ## Good to know
@@ -35,12 +37,14 @@ The browser runs the extension from that folder, so don't move or delete it.
 - Keep the laptop still. If it moves or the light changes a lot, save the empty room again.
 - Snap listens for finger snaps while your camera is on, even if you are muted in the call. You can turn this off in the popup.
 - Claps and loud typing can set it off. Lower the sensitivity in the popup.
+- Hand poses work best when your sleeves and top are a different colour from your skin. Buttons and shortcuts always work.
 - Clothes close to the wall colour may fade instead of crumbling.
 - Desktop call apps are not supported.
 
 ## Files
 
 - `extension/snap-engine.js`: the effects, sounds and snap detection
+- `extension/snap-hands.js`: reads the hand poses
 - `extension/hook.js`: gives the call the edited camera
 - `extension/bridge.js`, `background.js`, `popup.*`: settings, shortcuts and buttons
 - `index.html`: the practice page
