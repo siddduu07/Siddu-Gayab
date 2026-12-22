@@ -1,19 +1,20 @@
 'use strict';
-const $ = i => document.getElementById(i); let tab = null, st = null, on = true;
+const $ = i => document.getElementById(i); let tab = null, st = null, on = true, front = null;
 const ask = async (id, m) => { try { return await chrome.tabs.sendMessage(id, m); } catch { return null; } };
 async function find() {
   const tabs = await chrome.tabs.query({}); tabs.sort((a, b) => b.active - a.active);
   const all = await Promise.all(tabs.map(async t => [t.id, await Promise.race([ask(t.id, {}), new Promise(r => setTimeout(r, 400))])]));
+  front = tabs.length ? all.filter((_, i) => tabs[i].active).map(([, s]) => s).sort((a, b) => (b ? 1 + (b.asked || 0) : 0) - (a ? 1 + (a.asked || 0) : 0))[0] : null;
   return all.find(([, s]) => s && s.active) || [null, null];
 }
 function draw() {
   $('room').disabled = $('teach').disabled = !on || !st || st.saving; $('teach').textContent = st && st.taught ? 'Teach my ninja pose again' : 'Teach my ninja pose'; $('snap').disabled = $('ninja').disabled = $('portal').disabled = !on || !st || st.saving || !st.hasRoom;
   $('room').textContent = st && st.hasRoom ? 'Retake empty room' : 'Save empty room'; $('snap').textContent = st && st.gone ? 'Snap back' : 'Snap';
   $('room').className = st && !st.hasRoom ? 'main' : ''; $('snap').className = st && st.hasRoom ? 'main' : ''; $('level').value = st ? st.level : 0;
-  $('msg').textContent = !on ? 'Snap is off. If you turn it on during a call, turn your camera off and on again.' : !st ? 'Start a call in the browser on Meet, Zoom, Teams, Instagram or Messenger and turn on your camera. If a call was already open, reload it.'
+  $('msg').textContent = !on ? 'Snap is off. If you turn it on during a call, turn your camera off and on again.' : !st && front && front.trouble ? 'Snap could not take over this camera: ' + front.trouble : !st && front && front.asked ? 'The call has let go of the camera. Turn it off and on again in the call.' : !st && front ? 'Snap is running on this page and waiting for the camera to turn on.' : !st ? 'Start a call in the browser on Meet, Zoom, Teams, Instagram or Messenger and turn on your camera. If a call was already open, reload it.'
     : st.saving ? 'Follow the message on the call page.' : st.gone ? 'You’re gone. Snap again to come back.' : st.note || (st.hasRoom ? (st.taught ? 'Ready. Snap, circle your palm, or hold your ninja pose.' : 'Ready to snap or draw a portal. Teach your ninja pose to use smoke.') : 'Camera found. Save your empty room first.');
 }
-async function tick() { if (tab !== null) st = await ask(tab, {}); if (!st) [tab, st] = await find(); draw(); setTimeout(tick, 200); }
+async function tick() { if (tab !== null) { st = await ask(tab, {}); if (st && !st.active) st = null; } if (!st) [tab, st] = await find(); draw(); setTimeout(tick, 200); }
 for (const b of ['room', 'teach', 'snap', 'ninja', 'portal']) $(b).onclick = async () => { if (tab !== null) { st = await ask(tab, { cmd: b }); draw(); } };
 chrome.storage.local.get({ enabled: true, listen: true, hands: true, sensitivity: .5, volume: .6 }).then(s => { on = s.enabled; $('enabled').checked = s.enabled; $('listen').checked = s.listen; $('hands').checked = s.hands; $('sensitivity').value = s.sensitivity; $('volume').value = s.volume; tick(); });
 $('enabled').onchange = e => { on = e.target.checked; chrome.storage.local.set({ enabled: on }); draw(); };

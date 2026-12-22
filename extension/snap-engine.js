@@ -176,13 +176,13 @@ class SnapEngine {
         gl_Position=vec4(p/vec2(res.x/res.y,1.)*2.-1.,0,1); c=vec4(mix(vec3(1.,.26,.03),vec3(1.,.70,.30),fade*fade),fade*(.6+.4*h2(vec2(s,floor(time*30.))))*g.z); }`,
       `#version 300 es
       precision highp float; in vec4 c; in vec2 k; out vec4 o; void main(){ o=vec4(c.rgb*c.a*k.x*(1.-k.y*k.y*.7)*2.4,1); }`);
-    this.q = 1; this.kind = 'smoke'; this.body = [.5, .4, .3, .5]; this.spot = [.5, .5, .46]; this.hold = 0; this.armed = true; this.onPose = null;
+    this.q = 1; this.kind = 'smoke'; this.body = [.5, .4, .3, .5]; this.spot = [.5, .5, .46]; this.seenAt = []; this.hold = 0; this.armed = true; this.onPose = null;
     const mw = this.mw = w >> 2, mh = this.mh = h >> 2;
     this.cam = this.tex(w, h); this.room = this.target(w, h); this.shot = this.target(w, h); this.m = [0, 1, 2, 3].map(() => this.target(mw, mh)); this.shotMask = this.target(mw, mh);
     gl.bindVertexArray(gl.createVertexArray()); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     this.small = Object.assign(document.createElement('canvas'), { width: 64, height: 36 }).getContext('2d', { willReadFrequently: true });
     const thumb = (w, h) => { const c = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true }); c.imageSmoothingQuality = 'medium'; return c; };
-    this.hw = 240; this.hh = Math.round(240 * h / w); this.hands = thumb(this.hw, this.hh); this.sw = 80; this.sh = Math.round(80 * h / w); this.motion = thumb(this.sw, this.sh); this.spiral = new SnapSpiral(); this.taught = null;
+    this.hw = 240; this.hh = Math.round(240 * h / w); this.hands = thumb(this.hw, this.hh); this.sw = 80; this.sh = Math.round(80 * h / w); this.motion = thumb(this.sw, this.sh); this.fine = thumb(96, 54); this.spiral = new SnapSpiral(); this.taught = null;
     this.acc = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d'); this.frame = 0;
   }
   prog(v, f) {
@@ -220,7 +220,7 @@ class SnapEngine {
   /* Also used to hand a saved room to a new engine when the call restarts the camera. */
   useRoom(canvas) {
     if (canvas !== this.acc.canvas) { this.acc.globalAlpha = 1; this.acc.drawImage(canvas, 0, 0, this.w, this.h); }
-    this.upload(this.room, this.acc.canvas); this.roomTiny = this.tiny(this.acc.canvas).slice(); this.gain = [1, 1, 1]; this.hasRoom = true;
+    this.upload(this.room, this.acc.canvas); this.roomTiny = this.tiny(this.acc.canvas).slice(); this.roomDetail = this.detail(this.acc.canvas); this.seenAt = []; this.gain = [1, 1, 1]; this.hasRoom = true;
   }
   /* Webcams change exposure when you walk in. Match the saved room to the current light. */
   matchLight(src) {
@@ -251,32 +251,31 @@ class SnapEngine {
     if (this.gone) return; const m = this.outline(src); let x0 = 64, x1 = 0, y0 = 36, n = 0; for (let i = 0; i < 2304; i++) if (m[i]) { const x = i % 64; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, i >> 6); n++; }
     if (n > 60) this.body = [(x0 + x1 + 1) / 128, .42 * (1 - y0 / 36), Math.max(.16, (x1 - x0) / 128 * 1.2), Math.max(.3, .62 * (1 - y0 / 36))];
   }
-  /* The middle of your head and body, for the portal. Thin things such as a raised arm are left out:
-     each spot counts by how far it is from the edge of your outline. */
-  locate(src) {
-    let m = this.outline(src); const W = 64, H = 36, d = new Float32Array((W + 2) * (H + 2)), S = W + 2;
-    for (let y = 0; y < H; y++) for (let x = 0, last = -9; x < W; x++) if (m[y * W + x]) { if (x - last <= 4) for (let k = last + 1; k < x; k++) m[y * W + k] = 1; last = x; }   // close small gaps
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (m[y * W + x]) d[(y + 1) * S + x + 1] = 99;
-    for (let x = 1; x <= W; x++) d[(H + 1) * S + x] = m[(H - 1) * W + x - 1] ? 99 : 0;                 // you go on below the picture
-    const low = (i, j, c) => { if (d[j] + c < d[i]) d[i] = d[j] + c; };
-    for (let y = 1; y <= H + 1; y++) for (let x = 1; x <= W; x++) { const i = y * S + x; low(i, i - 1, 1); low(i, i - S, 1); low(i, i - S - 1, 1.4); low(i, i - S + 1, 1.4); }
-    for (let y = H + 1; y >= 1; y--) for (let x = W; x >= 1; x--) { const i = y * S + x; low(i, i + 1, 1); if (y <= H) { low(i, i + S, 1); low(i, i + S + 1, 1.4); low(i, i + S - 1, 1.4); } }
-    let max = 0; for (let y = 1; y <= H; y++) for (let x = 1; x <= W; x++) max = Math.max(max, d[y * S + x]); if (max < 3) return null;
-    const thick = Math.max(2.5, max * .5); let n = 0, bx = 0, start = H, at = 32, best = 0, hx = 0, hn = 0;
-    for (let y = 1; y <= H; y++) for (let x = 1; x <= W; x++) { const v = d[y * S + x]; if (v < thick) continue; const w = v * v * v; n += w; bx += w * (x - .5); if (y < start) { start = y; best = 0; } if (y === start && v > best) { best = v; at = x; } }
-    let top = start;                                                                                 // climb from the chest through the neck to the top of the head
-    for (let y = start; y >= 1; y--) {
-      let l = at; for (const k of [0, -1, 1, -2, 2, -3, 3]) if (m[(y - 1) * W + at - 1 + k] && at + k >= 1 && at + k <= W) { l = at + k; break; }
-      if (!m[(y - 1) * W + l - 1]) break; let r = l; while (l > 1 && m[(y - 1) * W + l - 2]) l--; while (r < W && m[(y - 1) * W + r]) r++; if (r - l < 2) break;
-      let c = 0, w = 0; for (let x = l; x <= r; x++) { const v = d[y * S + x] ** 3; c += v * x; w += v; } at = Math.round(at + Math.max(-2, Math.min(2, c / w - at))); top = y - 1; hx += w * (c / w - .5); hn += w;
-    }
-    if (max > 24) return null;                                                                       // the whole picture changed, so this is not you
-    const t = Math.min(.7, Math.max(0, top / H)); return [(hx / hn * .65 + bx / n * .35) / W, Math.min(.5, Math.max(.33, (1 - t) * .52)), Math.min(.5, Math.max(.32, (1 - t) * .58))];
+  /* Fine detail (edges of brightness) of a small picture. Shadows and light changes are soft, so they hardly show here. */
+  detail(src) {
+    const W = 96, H = 54, L = this.gray(this.fine, src, W, H), g = new Float32Array(W * H * 2); for (let i = 0; i < L.length; i++) L[i] = Math.log(L[i] + 16);
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; g[i * 2] = L[i + 1] - L[i - 1]; g[i * 2 + 1] = L[i + W] - L[i - W]; } return g;
   }
-  /* Keep the portal on you while it opens and shuts. */
+  /* Where you are from left to right: the place with the most detail that the empty room does not have. */
+  locate(src) {
+    const W = 96, H = 54, a = this.detail(src), b = this.roomDetail, col = new Float32Array(W); let all = 0;
+    for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+      const i = (y * W + x) * 2; let e = 9; for (const k of [0, 2, -2, W * 2, -W * 2]) e = Math.min(e, Math.hypot(a[i] - b[i + k], a[i + 1] - b[i + k + 1]));   // allow the camera to move a hair
+      const old = Math.hypot(b[i], b[i + 1]); e = Math.min(.5, e) - .07 - old * .25; if (e > 0) { col[x] += e; all += e; }
+    }
+    if (all < 4) return null; let best = 0, at = 0;
+    const near = (c, s) => { let n = 0, m = 0; for (let x = 0; x < W; x++) { const w = Math.min(col[x], 3) * Math.exp(-((x - c) ** 2) / (2 * s * s)); n += w; m += w * x; } return [n, m / (n || 1)]; };
+    for (let c = 6; c < W - 6; c++) { const [n] = near(c, 11); if (n > best) { best = n; at = c; } } for (let i = 0; i < 6; i++) at = near(at, 13)[1];
+    return (at + .5) / W;
+  }
+  /* Keep the portal on you: always the same size, moving only sideways, and slowly. A circling arm is outvoted by the seconds before it. */
   follow(src, now, dt) {
-    if (this.fresh || now - (this.looked || 0) > 80) { this.looked = now; const p = this.locate(src); if (p) { if (this.fresh) this.spot = p; this.aim = p; } else if (this.fresh) this.aim = null; this.fresh = false; }
-    if (this.aim) { const k = 1 - Math.exp(-dt / .16); this.spot = this.spot.map((v, i) => v + (this.aim[i] - v) * k); }
+    if (now - (this.looked || 0) > 200) { this.looked = now; const p = this.locate(src); if (p !== null) this.seenAt.push([now, p]); this.seenAt = this.seenAt.filter(([t]) => now - t < 6000); }
+    if (this.q >= 1) return;
+    const mid = ms => { const v = this.seenAt.filter(([t]) => now - t < ms).map(([, p]) => p).sort((x, y) => x - y); return v.length > 2 ? v[v.length >> 1] : null; }, fit = x => Math.min(.76, Math.max(.24, x));
+    if (this.fresh) { this.fresh = false; const p = mid(6000), last = mid(1100); this.spot[0] = this.aim = fit(p === null ? .5 : last !== null && Math.abs(last - p) > .16 ? last : p); }
+    const p = mid(1100); if (p !== null && Math.abs(fit(p) - this.aim) > .05) this.aim = fit(p);
+    const go = (this.aim - this.spot[0]) * (1 - Math.exp(-dt / .45)); this.spot[0] += Math.max(-.35 * dt, Math.min(.35 * dt, go));
   }
   /* Use a pose that was just taught. Your hands are still in it, so they must relax before it works. */
   learned(T) { this.taught = T; this.armed = false; this.hold = 5; this.lastPose = null; }
@@ -297,9 +296,9 @@ class SnapEngine {
       this.run(this.pBlur, b0, { src: m1, d: [1.3 / this.mw, 0] }); this.run(this.pBlur, b1, { src: b0, d: [0, 1.3 / this.mh] });
       // Leaving: particles keep the look you had at the snap. Returning: they follow you live.
       if (this.snapNow || !this.gone) { this.run(this.pCopy, this.shot, { src: this.cam }); this.run(this.pCopy, this.shotMask, { src: b1 }); this.snapNow = false; }
-      if (this.onPose) this.watch(src, now);
+      this.follow(src, now, dt); if (this.onPose) this.watch(src, now);
       if (this.q < 1 && this.kind === 'portal') {
-        this.follow(src, now, dt); this.q = Math.min(1, this.q + dt / SNAP_PORTAL_SECONDS); this.p = this.gone ? 1 : 0; const v = { cam: this.cam, room: this.room, gain: this.gain, q: this.q, back: this.gone ? 0 : 1, time, spot: this.spot, res: [this.w, this.h] };
+        this.q = Math.min(1, this.q + dt / SNAP_PORTAL_SECONDS); this.p = this.gone ? 1 : 0; const v = { cam: this.cam, room: this.room, gain: this.gain, q: this.q, back: this.gone ? 0 : 1, time, spot: this.spot, res: [this.w, this.h] };
         this.run(this.pPortal, null, v); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); this.run(this.pSpark, null, v, 4400 * 6, true); gl.disable(gl.BLEND); return;
       }
       if (this.q < 1) {

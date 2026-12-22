@@ -2,10 +2,10 @@
 /* Runs inside the call page. Hands the call an edited camera track in place of the real one. */
 (() => {
   const md = window.MediaDevices && MediaDevices.prototype; if (!md || !window.MediaStreamTrackProcessor || !window.MediaStreamTrackGenerator) return;
-  const realGUM = md.getUserMedia, cams = new Set(), sounds = new SnapSounds();
-  let settings = null, gone = false, room = null, saving = false, note = '', taught = null, ears = null, earsBusy = false, level = 0, ready;
+  const realGUM = md.getUserMedia, ours = new WeakSet(), cams = new Set(), sounds = new SnapSounds();
+  let settings = null, gone = false, room = null, saving = false, note = '', taught = null, ears = null, earsBusy = false, level = 0, asked = 0, trouble = '', ready;
   const settled = new Promise(r => { ready = r; }), wait = ms => new Promise(r => setTimeout(r, ms));
-  const report = () => dispatchEvent(new CustomEvent('snapcam:state', { detail: JSON.stringify({ active: cams.size > 0, gone, hasRoom: !!room, taught: !!taught, saving, note, listening: !!ears, level }) }));
+  const report = () => dispatchEvent(new CustomEvent('snapcam:state', { detail: JSON.stringify({ active: cams.size > 0, gone, hasRoom: !!room, taught: !!taught, saving, note, listening: !!ears, level, asked, trouble }) }));
 
   addEventListener('snapcam:cmd', e => {
     let m; try { m = JSON.parse(e.detail); } catch { return; }
@@ -82,7 +82,7 @@
     const nativeStop = MediaStreamTrack.prototype.stop, nativeClone = MediaStreamTrack.prototype.clone;
     const end = () => { if (!cams.delete(cam)) return; nativeStop.call(real); reader.cancel().catch(() => {}); if (!cams.size) tuneEars(); report(); };
     const dress = t => {                     // the call should still see your camera's own name and settings
-      live.add(t);
+      live.add(t); ours.add(t);
       for (const k of ['getSettings', 'getCapabilities', 'getConstraints', 'applyConstraints']) if (real[k]) Object.defineProperty(t, k, { configurable: true, value: (...a) => real[k](...a) });
       Object.defineProperty(t, 'label', { configurable: true, get: () => real.label });
       Object.defineProperty(t, 'stop', { configurable: true, value: () => { nativeStop.call(t); live.delete(t); if (!live.size) end(); } });
@@ -112,10 +112,15 @@
     tuneEars(); report(); return out;
   }
   md.getUserMedia = async function getUserMedia(c) {
+    if (c && c.video) asked++;
     const stream = await realGUM.call(this, c); if (!c || !c.video) return stream;
     await Promise.race([settled, wait(800)]); if (settings && !settings.enabled) return stream;
-    try { for (const t of stream.getVideoTracks()) { const w = wrap(t); stream.removeTrack(t); stream.addTrack(w); } } catch (err) { console.warn('[Snap]', err); }
-    return stream;
+    try { for (const t of stream.getVideoTracks()) { const w = wrap(t); stream.removeTrack(t); stream.addTrack(w); } } catch (err) { trouble = String(err && err.message || err); console.warn('[Snap]', err); }
+    report(); return stream;
   };
+  // The older camera commands, and copies of a whole stream, must go through Snap as well.
+  for (const k of ['getUserMedia', 'webkitGetUserMedia']) if (Navigator.prototype[k]) Navigator.prototype[k] = function (c, ok, no) { navigator.mediaDevices.getUserMedia(c).then(ok, no); };
+  const cloneStream = MediaStream.prototype.clone;
+  MediaStream.prototype.clone = function clone() { const all = this.getTracks(); return all.some(t => ours.has(t)) ? new MediaStream(all.map(t => t.clone())) : cloneStream.call(this); };
   setInterval(() => cams.size && report(), 250);
 })();
