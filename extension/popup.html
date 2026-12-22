@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Snap</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 300px; padding: 16px; background: #101214; color: #eceff1; font: 14px/1.45 system-ui, sans-serif; display: grid; gap: 14px; }
+  header { display: flex; align-items: center; justify-content: space-between; } h1 { font-size: 17px; }
+  button { width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid #3a4247; background: #23292d; color: inherit; font: 600 14px/1 system-ui, sans-serif; cursor: pointer; }
+  button.main { background: #e9edf0; color: #101214; border-color: #e9edf0; } button:disabled { opacity: .4; cursor: default; }
+  label { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; }
+  input { accent-color: #8ec5ff; } input[type=checkbox] { width: 20px; height: 20px; } input[type=range], meter { width: 130px; }
+  :focus-visible { outline: 2px solid #8ec5ff; outline-offset: 2px; } small { color: #b4bdc3; font-size: 12px; } .btns { display: grid; gap: 8px; }
+</style>
+</head>
+<body>
+<header><h1>Snap</h1><label>On <input type="checkbox" id="enabled"></label></header>
+<p id="msg" role="status">Looking for your call…</p>
+<div class="btns"><button id="room" disabled>Save empty room</button><button id="snap" disabled>Snap</button><button id="ninja" disabled>Ninja smoke</button></div>
+<label>Listen for finger snaps <input type="checkbox" id="listen"></label>
+<label>Sensitivity <input type="range" id="sensitivity" min="0" max="1" step=".05"></label>
+<label>Mic <meter id="level" min="0" max="1"></meter></label>
+<label>Sound effects <input type="range" id="volume" min="0" max="1" step=".05"></label>
+<label>Both hands up = ninja smoke <input type="checkbox" id="hands"></label>
+<small>While your camera is on, Snap listens for snaps even if you are muted in the call. Sound and video are handled on this computer only. Sound effects play only for you.</small>
+<script src="popup.js"></script>
+</body>
+</html>
