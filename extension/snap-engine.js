@@ -146,9 +146,9 @@ class SnapEngine {
         sm+=vec3(1.,.93,.80)*exp(-r*2.2)*exp(-q*22.)*.9; o=vec4(mix(c,sm,k),1); }`);
     // Portal: a ring of sparks is drawn around you, then shuts with you inside. Ring = radius, how much is drawn, brightness.
     const ring = `
-      uniform float q,back; uniform vec4 body; uniform vec2 res;
-      vec2 mid(){ return vec2(body.x*res.x/res.y,max(.44,body.y+.06)); }
-      vec3 ring(float t){ float R=clamp(body.z*res.x/res.y*1.12,.46,.60);
+      uniform float q,back; uniform vec2 res;
+      vec2 mid(){ return vec2(.5*res.x/res.y,.5); }                                 // always the middle of the picture
+      vec3 ring(float t){ float R=min(.46,.46*res.x/res.y);
         if(back>.5){ float o=smoothstep(0.,.40,t); return vec3(R*o*(2.-o),1.,smoothstep(0.,.05,t)*(1.-smoothstep(.52,.80,t))); }
         float c=smoothstep(.36,.76,t); return vec3(R*(1.-c*c),smoothstep(.0,.24,t),smoothstep(0.,.04,t)*(1.-smoothstep(.75,.79,t))); }`;
     this.pPortal = this.prog(G.quad, C + ring + `in vec2 uv; out vec4 o; uniform sampler2D cam,room; uniform vec3 gain; uniform float time;
@@ -246,7 +246,7 @@ class SnapEngine {
     if (yes) { this.hold = !l || Math.hypot(r.x - l.x, r.y - l.y) < r.w * .35 ? Math.min(5, this.hold + 1) : 1; this.lastPose = r; } else if (this.hold && !--this.hold) { this.lastPose = null; this.armed = true; }
     if (this.armed && yes && this.hold >= 4) { this.armed = false; if (this.q >= 1) this.onPose('smoke'); }
   }
-  /* Where you are in the picture, so the smoke and the portal open around you. */
+  /* Where you are in the picture, so the smoke covers you. */
   measure(src) {
     if (this.gone) return; const m = this.outline(src); let x0 = 64, x1 = 0, y0 = 36, n = 0; for (let i = 0; i < 2304; i++) if (m[i]) { const x = i % 64; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, i >> 6); n++; }
     if (n > 60) this.body = [(x0 + x1 + 1) / 128, .42 * (1 - y0 / 36), Math.max(.16, (x1 - x0) / 128 * 1.2), Math.max(.3, .62 * (1 - y0 / 36))];
