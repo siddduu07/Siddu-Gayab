@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Snap",
-  "version": "1.3.3",
+  "version": "1.3.4",
   "description": "Snap your fingers, or move your hands, to vanish from your video call. Everything runs on this computer.",
   "minimum_chrome_version": "111",
   "permissions": ["storage"],
