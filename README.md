@@ -1,9 +1,9 @@
 # Snap
 
-Vanish from your video call with a finger snap. A browser extension for Google Meet, and for Zoom and Teams in the browser.
+Vanish from your video call with a finger snap. A browser extension for calls in the browser: Google Meet, Zoom, Teams, Instagram, and Messenger (on facebook.com or messenger.com).
 
 - **Snap your fingers:** you crumble into particles.
-- **Draw circles in the air with your palm** (about two turns): a ring of sparks opens in the middle of the picture and shuts with you gone.
+- **Draw circles in the air with your palm** (about two turns): a ring of sparks opens around you, follows you, and shuts with you gone.
 - **Hold your ninja pose:** you vanish in a puff of smoke. You teach it your own pose once, which takes about 12 seconds.
 - Do any of them again to come back. Each has its own sound, which only you hear.
 
