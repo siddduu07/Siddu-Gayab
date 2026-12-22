@@ -29,6 +29,7 @@
   <button id="start" class="main">Start camera</button>
   <button id="demo">Try without a camera</button>
   <button id="room" hidden>Save empty room</button>
+  <button id="teach" hidden>Teach my ninja pose</button>
   <button id="snap" hidden disabled>Snap</button>
   <button id="ninja" hidden disabled>Ninja smoke</button>
   <button id="portal" hidden disabled>Spark portal</button>
@@ -49,7 +50,7 @@ const pause = ms => new Promise(r => setTimeout(r, ms));
 
 function begin(src, w, h) {
   engine = new SnapEngine($('out'), w, h); source = src; $('stage').style.aspectRatio = w + '/' + h;
-  $('start').hidden = $('demo').hidden = true; $('room').hidden = $('snap').hidden = $('ninja').hidden = $('portal').hidden = false; engine.onPose = kind => { if (!saving) go(kind); }; $('room').className = 'main';
+  $('start').hidden = $('demo').hidden = true; $('room').hidden = $('teach').hidden = $('snap').hidden = $('ninja').hidden = $('portal').hidden = false; try { engine.taught = SnapHands.unpack(localStorage.snapPose || ''); } catch {} engine.onPose = kind => { if (!saving) go(kind); }; $('room').className = 'main';
   requestAnimationFrame(function loop(t) { requestAnimationFrame(loop); if (demo) demo.draw(t); if (demo || source.readyState >= 2) engine.render(source, t); });
 }
 $('start').onclick = async () => {
@@ -66,14 +67,23 @@ $('start').onclick = async () => {
   } catch { say('Camera is on, but not the microphone, so use the Snap button. Press “Save empty room” first.'); }
 };
 $('room').onclick = async () => {
-  if (saving) return; saving = true; $('room').disabled = $('snap').disabled = $('ninja').disabled = $('portal').disabled = true; if (engine.gone) engine.toggle();
+  if (saving) return; saving = true; $('room').disabled = $('teach').disabled = $('snap').disabled = $('ninja').disabled = $('portal').disabled = true; if (engine.gone) engine.toggle();
   say('Step out of view and keep the laptop still.'); if (demo) demo.away = true;
   for (let i = demo ? 1 : 6; i > 0; i--) { $('count').textContent = i; await pause(1000); } $('count').textContent = '';
   const moved = await engine.saveRoom(); if (demo) demo.away = false;
-  saving = false; $('room').disabled = $('snap').disabled = $('ninja').disabled = $('portal').disabled = false; $('room').textContent = 'Retake empty room'; $('room').className = ''; $('snap').className = 'main';
-  say(moved > .02 ? 'Something moved while saving. Retake it with nobody in view.' : 'Room saved. Come back, then snap your fingers, hold the ninja pose, or hold up an open palm beside your head.');
+  saving = false; $('room').disabled = $('teach').disabled = $('snap').disabled = $('ninja').disabled = $('portal').disabled = false; $('room').textContent = 'Retake empty room'; $('room').className = ''; $('snap').className = 'main';
+  say(moved > .02 ? 'Something moved while saving. Retake it with nobody in view.' : 'Room saved. Come back, then snap your fingers or draw circles in the air with your palm.');
 };
-function go(kind = 'dust') { if (saving || !engine || !engine.toggle(kind)) return; sounds.volume = +$('vol').value; sounds.play(kind, !engine.gone); $('snap').textContent = engine.gone ? 'Snap back' : 'Snap'; say(engine.gone ? 'You’re gone. Snap or repeat a pose to come back.' : engine.moved > .7 ? 'The view has changed a lot. Retake the empty room.' : 'You’re back.'); }
+$('teach').onclick = async () => {
+  if (saving) return; if (demo) return say('Teaching needs your real camera.'); saving = true; $('room').disabled = $('teach').disabled = $('snap').disabled = $('ninja').disabled = $('portal').disabled = true; if (engine.gone) engine.toggle();
+  say('First, sit normally. Move and talk a little.'); await pause(1800); const calm = await engine.record(16, 220);
+  say('Now make your ninja pose, with both hands fully in view.'); for (let i = 4; i > 0; i--) { $('count').textContent = i; await pause(1000); } $('count').textContent = '';
+  say('Hold it still…'); const held = await engine.record(12, 130), T = SnapHands.learn(calm, held, engine.hw, engine.hh), ok = T && T.gap >= .22;
+  if (ok) { engine.learned(T); try { localStorage.snapPose = SnapHands.pack(T); } catch {} }
+  saving = false; $('room').disabled = $('teach').disabled = false; $('snap').disabled = $('ninja').disabled = $('portal').disabled = !engine.hasRoom;
+  say(ok ? 'Ninja pose learned.' + (engine.hasRoom ? ' Relax your hands, then try it.' : ' Now save your empty room.') : 'I could not tell the pose from sitting. Sit back so both hands are in view, then try again.');
+};
+function go(kind = 'dust') { if (saving || !engine || !engine.toggle(kind)) return; sounds.volume = +$('vol').value; sounds.play(kind, !engine.gone); $('snap').textContent = engine.gone ? 'Snap back' : 'Snap'; say(engine.gone ? 'You’re gone. Snap or repeat a move to come back.' : engine.moved > .7 ? 'The view has changed a lot. Retake the empty room.' : 'You’re back.'); }
 $('snap').onclick = () => go(); $('ninja').onclick = () => go('smoke'); $('portal').onclick = () => go('portal'); $('sens').oninput = e => ears && ears.setSensitivity(+e.target.value);
 addEventListener('keydown', e => { if (e.code === 'Space' && !e.repeat && !/BUTTON|INPUT/.test(e.target.tagName)) { e.preventDefault(); go(); } });
 

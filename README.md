@@ -3,8 +3,8 @@
 Vanish from your video call with a finger snap. A browser extension for Google Meet, and for Zoom and Teams in the browser.
 
 - **Snap your fingers:** you crumble into particles.
-- **Ninja pose** (hands clasped at your chest, both index fingers pointing up): you vanish in a puff of smoke.
-- **Open palm beside your head, fingers spread:** a ring of sparks opens around you and shuts with you gone.
+- **Draw circles in the air with your palm** (about two turns): a ring of sparks opens around you and shuts with you gone.
+- **Hold your ninja pose:** you vanish in a puff of smoke. You teach it your own pose once, which takes about 12 seconds.
 - Do any of them again to come back. Each has its own sound, which only you hear.
 
 All the effects, sounds and detection are our own code. Nothing is downloaded, and your camera and mic are processed only on your computer.
@@ -23,7 +23,8 @@ The browser runs the extension from that folder, so don't move or delete it.
 
 1. Open your call in the browser and turn on your camera. Reload the page if it was already open.
 2. Click the Snap icon, press **Save empty room**, and step out of view until the countdown ends.
-3. Come back and snap, or hold one of the hand poses still for a moment.
+3. Come back and press **Teach my ninja pose**. Follow the messages on the call page: sit normally, then hold the pose.
+4. Snap, circle your palm, or hold the pose.
 
 | Shortcut (Mac) | Windows / Linux | Does |
 | --- | --- | --- |
@@ -37,14 +38,15 @@ The browser runs the extension from that folder, so don't move or delete it.
 - Keep the laptop still. If it moves or the light changes a lot, save the empty room again.
 - Snap listens for finger snaps while your camera is on, even if you are muted in the call. You can turn this off in the popup.
 - Claps and loud typing can set it off. Lower the sensitivity in the popup.
-- Hand poses work best when your sleeves and top are a different colour from your skin. Buttons and shortcuts always work.
+- Hand moves need your hands in the picture. If you sit close, raise them or sit back.
+- If the ninja pose stops working after you change place or light, teach it again.
 - Clothes close to the wall colour may fade instead of crumbling.
 - Desktop call apps are not supported.
 
 ## Files
 
 - `extension/snap-engine.js`: the effects, sounds and snap detection
-- `extension/snap-hands.js`: reads the hand poses
+- `extension/snap-hands.js`: reads the palm circles and your ninja pose
 - `extension/hook.js`: gives the call the edited camera
 - `extension/bridge.js`, `background.js`, `popup.*`: settings, shortcuts and buttons
 - `index.html`: the practice page
