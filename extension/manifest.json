@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Snap",
-  "version": "1.3.4",
+  "version": "1.4.0",
   "description": "Snap your fingers, or move your hands, to vanish from your video call. Everything runs on this computer.",
   "minimum_chrome_version": "111",
   "permissions": ["storage"],
@@ -10,10 +10,10 @@
   "background": { "service_worker": "background.js" },
   "content_scripts": [
     { "matches": ["https://meet.google.com/*", "https://*.zoom.us/*", "https://teams.microsoft.com/*", "https://teams.live.com/*", "https://teams.cloud.microsoft/*",
-        "https://*.instagram.com/*", "https://*.facebook.com/*", "https://*.messenger.com/*", "https://*.snapchat.com/*"],
+        "https://*.instagram.com/*", "https://*.facebook.com/*", "https://*.messenger.com/*", "https://*.snapchat.com/*", "https://web.whatsapp.com/*", "https://*.discord.com/*"],
       "js": ["snap-hands.js", "snap-engine.js", "hook.js"], "run_at": "document_start", "all_frames": true, "match_about_blank": true, "match_origin_as_fallback": true, "world": "MAIN" },
     { "matches": ["https://meet.google.com/*", "https://*.zoom.us/*", "https://teams.microsoft.com/*", "https://teams.live.com/*", "https://teams.cloud.microsoft/*",
-        "https://*.instagram.com/*", "https://*.facebook.com/*", "https://*.messenger.com/*", "https://*.snapchat.com/*"],
+        "https://*.instagram.com/*", "https://*.facebook.com/*", "https://*.messenger.com/*", "https://*.snapchat.com/*", "https://web.whatsapp.com/*", "https://*.discord.com/*"],
       "js": ["bridge.js"], "run_at": "document_start", "all_frames": true, "match_about_blank": true, "match_origin_as_fallback": true }
   ],
   "commands": {
