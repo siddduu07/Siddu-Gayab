@@ -53,11 +53,13 @@ async function listenForSnaps(stream, onSnap, onLevel) {
   }
 }
 
+const SNAP_PORTAL_SECONDS = 4.8;
+
 /* Sound effects, computed from scratch: 'dust' crumbles, 'smoke' goes poof, 'portal' crackles. Each has a version for coming back. */
 class SnapSounds {
   constructor() { this.volume = .6; this.cache = {}; }
   static make(kind, back, rate) {
-    const len = { dust: 1.9, smoke: 1.7, portal: 2.6 }[kind], n = Math.round(len * rate), o = new Float32Array(n), r = () => Math.random() * 2 - 1, TAU = Math.PI * 2, shut = back ? 1.05 : 1.95;   // when the portal is fully open / shut
+    const len = { dust: 1.9, smoke: 1.7, portal: SNAP_PORTAL_SECONDS }[kind], n = Math.round(len * rate), o = new Float32Array(n), r = () => Math.random() * 2 - 1, TAU = Math.PI * 2, shut = len * (back ? .4 : .76);   // when the portal is fully open / shut
     let lp = 0, bp = 0, lo = 0, ph = 0, ph2 = 0, grain = 0, gf = 0, gp = 0, clod = 0, c1 = 0, c2 = 0, cf = .2, spark = 0, last = 0, spin = 0;
     for (let i = 0; i < n; i++) {
       const t = i / rate, u = t / len; let v = 0;
@@ -68,8 +70,8 @@ class SnapSounds {
           const cut = 1 - Math.exp(-TAU * (back ? 500 + 5200 * Math.exp(-b * 9) : 240 + 4200 * Math.exp(-b * 7)) / rate); lp += cut * (x - lp); lo += cut * (lp - lo); v += lo * 5.2 * Math.min(1, b * 120) * Math.exp(-b * 3.4) * (1 + .25 * Math.sin(TAU * 7 * b));
         }
       } else if (kind === 'portal') {           // a spinning whoosh, showers of sparks, and a thud as it shuts
-        const open = Math.min(1, t * 3), fade = back ? Math.min(1, Math.max(0, (len - t) / 1.2)) : t < shut ? 1 : Math.exp(-(t - shut) * 6), close = back ? 0 : Math.min(1, Math.max(0, (t - .9) / 1.05)), e = open * fade;
-        spin += (7 + 13 * (back ? Math.max(0, 1 - t) : close)) / rate; const turn = .55 + .45 * Math.sin(TAU * spin), f = (back ? 420 + 900 * Math.min(1, t) : 620 + 1900 * close * close) * (.8 + .4 * turn), k = 2 * Math.sin(Math.PI * f / rate), x = r();
+        const open = Math.min(1, t * 1.6), fade = back ? Math.min(1, Math.max(0, (len - t) / 2)) : t < shut ? 1 : Math.exp(-(t - shut) * 6), close = back ? 0 : Math.min(1, Math.max(0, (t - len * .36) / (len * .4))), e = open * fade;
+        spin += (7 + 13 * (back ? Math.max(0, 1 - t / shut) : close)) / rate; const turn = .55 + .45 * Math.sin(TAU * spin), f = (back ? 420 + 900 * Math.min(1, t / shut) : 620 + 1900 * close * close) * (.8 + .4 * turn), k = 2 * Math.sin(Math.PI * f / rate), x = r();
         lp += k * bp; const hi = x - lp - .42 * bp; bp += k * hi; v += bp * .30 * e * (.45 + .55 * turn);
         if (Math.random() < (70 + 260 * turn * e) * e / rate) spark = .35 + Math.random() * .75; v += (x - last) * spark * .42; last = x; spark *= Math.exp(-(520 + 500 * turn) / rate);
         ph += TAU * (58 + 40 * close) / rate; v += (Math.sin(ph) + .4 * Math.sin(2 * ph + 1)) * .17 * e;
@@ -164,7 +166,7 @@ class SnapEngine {
     this.pSpark = this.prog(C + ring + `uniform float time; out vec4 c; out vec2 k;
       float rnd(uint a,uint b){ uint n=a*747796405u+b*2891336453u+1u; n=((n>>((n>>28u)+4u))^n)*277803737u; n=(n>>22u)^n; n*=2654435769u; return float(n>>8u)/16777216.; }
       void main(){ int id=gl_VertexID/6, v=gl_VertexID%6; uint i=uint(id); float s=float(id), r1=rnd(i,1u), r2=rnd(i,2u), r3=rnd(i,3u), r4=rnd(i,4u);
-        float born=r1*.80, age=(q-born)*2.6, life=.28+.75*r2*r2; vec3 g=ring(born); float an=r3*6.2832; gl_Position=vec4(2,2,2,1); c=vec4(0); k=vec2(0);
+        float born=r1*.80, age=(q-born)*${SNAP_PORTAL_SECONDS.toFixed(1)}, life=.28+.75*r2*r2; vec3 g=ring(born); float an=r3*6.2832; gl_Position=vec4(2,2,2,1); c=vec4(0); k=vec2(0);
         if(back<.5&&born<.26) an=6.2832*g.y-r3*.35;                                   // while drawing, sparks fly from the tip
         if(age<=0.||age>=life||g.z<.05) return;
         vec2 u=vec2(sin(an),cos(an)), t=vec2(u.y,-u.x); vec2 vel=t*(.45+1.25*r4)+u*(.12+.75*r2)*(back<.5&&born>.7?1.8:1.);
@@ -174,12 +176,13 @@ class SnapEngine {
         gl_Position=vec4(p/vec2(res.x/res.y,1.)*2.-1.,0,1); c=vec4(mix(vec3(1.,.26,.03),vec3(1.,.70,.30),fade*fade),fade*(.6+.4*h2(vec2(s,floor(time*30.))))*g.z); }`,
       `#version 300 es
       precision highp float; in vec4 c; in vec2 k; out vec4 o; void main(){ o=vec4(c.rgb*c.a*k.x*(1.-k.y*k.y*.7)*2.4,1); }`);
-    this.q = 1; this.kind = 'smoke'; this.body = [.5, .4, .3, .5]; this.hold = 0; this.pose = null; this.armed = true; this.onPose = null;
+    this.q = 1; this.kind = 'smoke'; this.body = [.5, .4, .3, .5]; this.hold = 0; this.armed = true; this.onPose = null;
     const mw = this.mw = w >> 2, mh = this.mh = h >> 2;
     this.cam = this.tex(w, h); this.room = this.target(w, h); this.shot = this.target(w, h); this.m = [0, 1, 2, 3].map(() => this.target(mw, mh)); this.shotMask = this.target(mw, mh);
     gl.bindVertexArray(gl.createVertexArray()); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     this.small = Object.assign(document.createElement('canvas'), { width: 64, height: 36 }).getContext('2d', { willReadFrequently: true });
-    const k = Math.sqrt(57600 / (w * h)); this.hw = Math.round(w * k); this.hh = Math.round(h * k); this.hands = Object.assign(document.createElement('canvas'), { width: this.hw, height: this.hh }).getContext('2d', { willReadFrequently: true });
+    const thumb = (w, h) => { const c = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true }); c.imageSmoothingQuality = 'medium'; return c; };
+    this.hw = 240; this.hh = Math.round(240 * h / w); this.hands = thumb(this.hw, this.hh); this.sw = 80; this.sh = Math.round(80 * h / w); this.motion = thumb(this.sw, this.sh); this.spiral = new SnapSpiral(); this.taught = null;
     this.acc = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d'); this.frame = 0;
   }
   prog(v, f) {
@@ -201,7 +204,10 @@ class SnapEngine {
   upload(t, src) { const gl = this.gl; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src); }
   tiny(src) { this.small.drawImage(src, 0, 0, 64, 36); return this.small.getImageData(0, 0, 64, 36).data; }
 
-  handSize(src) { this.hands.drawImage(src, 0, 0, this.hw, this.hh); return this.hands.getImageData(0, 0, this.hw, this.hh).data; }
+  /* Brightness only, small: colour and uneven light do not matter to the move detection. */
+  gray(ctx, src, w, h) { ctx.drawImage(src, 0, 0, w, h); const d = ctx.getImageData(0, 0, w, h).data, L = new Float32Array(w * h); for (let i = 0; i < L.length; i++) L[i] = d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11; return L; }
+  /* Collect brightness pictures for teaching a pose. */
+  record(count, gap) { return new Promise(done => { this.tape = { list: [], count, gap, at: -1e9, done }; }); }
 
   /* Average a few frames of the empty room. Resolves to how much moved meanwhile (0 = still). */
   saveRoom(frames = 16) { return new Promise(done => { this.job = { i: 0, frames, moved: 0, at: -1e9, first: null, done }; }); }
@@ -214,7 +220,7 @@ class SnapEngine {
   /* Also used to hand a saved room to a new engine when the call restarts the camera. */
   useRoom(canvas) {
     if (canvas !== this.acc.canvas) { this.acc.globalAlpha = 1; this.acc.drawImage(canvas, 0, 0, this.w, this.h); }
-    this.upload(this.room, this.acc.canvas); this.roomTiny = this.tiny(this.acc.canvas).slice(); this.roomHands = this.handSize(this.acc.canvas); this.gain = [1, 1, 1]; this.hasRoom = true;
+    this.upload(this.room, this.acc.canvas); this.roomTiny = this.tiny(this.acc.canvas).slice(); this.gain = [1, 1, 1]; this.hasRoom = true;
   }
   /* Webcams change exposure when you walk in. Match the saved room to the current light. */
   matchLight(src) {
@@ -232,23 +238,31 @@ class SnapEngine {
     for (let i = 0; i < 2304; i++) { const k = i * 4, r = a[k] - b[k] * g[0], v = a[k + 1] - b[k + 1] * g[1], l = a[k + 2] - b[k + 2] * g[2], y = r * .3 + v * .59 + l * .11; m[i] = Math.abs(y) * .85 + (Math.abs(r - y) + Math.abs(v - y) + Math.abs(l - y)) * .9 > 26 ? 1 : 0; }
     return m;
   }
-  /* A pose has to be held still for a moment, then let go before it can work again. */
+  /* Portal: a spiral drawn with your palm. Smoke: the pose you taught, held still for a moment, then let go before it can work again. */
   watch(src, now) {
-    if (now - (this.seen || 0) < 110) return; this.seen = now;
-    if (this.q >= 1 && !this.gone) { const m = this.outline(src); let x0 = 64, x1 = 0, y0 = 36, n = 0; for (let i = 0; i < 2304; i++) if (m[i]) { const x = i % 64; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, i >> 6); n++; } if (n > 60) this.body = [(x0 + x1 + 1) / 128, .42 * (1 - y0 / 36), Math.max(.16, (x1 - x0) / 128 * 1.2), Math.max(.3, .62 * (1 - y0 / 36))]; }
-    const r = SnapHands.read(this.handSize(src), this.roomHands, this.gain, this.hw, this.hh), p = r && r.pose, size = r && (r.F || r.w), l = this.lastPose;
-    if (p) { const still = l && l.pose === p && Math.hypot(r.x - l.x, r.y - l.y) < size * .3; if (this.pose !== p) { this.pose = p; this.hold = 1; } else if (still) this.hold = Math.min(6, this.hold + 1); this.lastPose = r; }
-    else if (this.hold && !--this.hold) { this.pose = this.lastPose = null; this.armed = true; }
-    if (this.armed && this.pose && this.hold >= (this.pose === 'seal' ? 4 : 5)) { this.armed = false; if (this.q >= 1) this.onPose(this.pose === 'seal' ? 'smoke' : 'portal'); }
+    if (now - (this.seen || 0) >= 60) { this.seen = now; if (this.spiral.push(this.gray(this.motion, src, this.sw, this.sh), this.sw, this.sh, now) && this.q >= 1) { this.onPose('portal'); return; } }
+    if (!this.taught || now - (this.seen2 || 0) < 130) return; this.seen2 = now;
+    const r = SnapHands.find(this.gray(this.hands, src, this.hw, this.hh), this.hw, this.hh, this.taught), l = this.lastPose, yes = r.s > this.taught.cut; this.match = r.s;
+    if (yes) { this.hold = !l || Math.hypot(r.x - l.x, r.y - l.y) < r.w * .35 ? Math.min(5, this.hold + 1) : 1; this.lastPose = r; } else if (this.hold && !--this.hold) { this.lastPose = null; this.armed = true; }
+    if (this.armed && yes && this.hold >= 4) { this.armed = false; if (this.q >= 1) this.onPose('smoke'); }
   }
+  /* Where you are in the picture, so the smoke and the portal open around you. */
+  measure(src) {
+    if (this.gone) return; const m = this.outline(src); let x0 = 64, x1 = 0, y0 = 36, n = 0; for (let i = 0; i < 2304; i++) if (m[i]) { const x = i % 64; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, i >> 6); n++; }
+    if (n > 60) this.body = [(x0 + x1 + 1) / 128, .42 * (1 - y0 / 36), Math.max(.16, (x1 - x0) / 128 * 1.2), Math.max(.3, .62 * (1 - y0 / 36))];
+  }
+  /* Use a pose that was just taught. Your hands are still in it, so they must relax before it works. */
+  learned(T) { this.taught = T; this.armed = false; this.hold = 5; this.lastPose = null; }
   toggle(kind = 'dust') {
     if (!this.hasRoom) return false;
     if (this.q < 1) { this.q = 1; this.p = this.gone ? 1 : 0; }              // finish a running effect first
-    this.gone = !this.gone; if (kind === 'dust') this.snapNow = true; else { this.kind = kind; this.q = 0; this.cross = this.p; } return true;
+    this.wantBody = kind !== 'dust' && !this.gone; this.gone = !this.gone; if (kind === 'dust') this.snapNow = true; else { this.kind = kind; this.q = 0; this.cross = this.p; } return true;
   }
   render(src, now) {
     const dt = Math.min(.05, Math.max(0, (now - this.t) / 1000)); this.t = now; const time = now / 1000, gl = this.gl;
     this.upload(this.cam, src); if (this.job) this.collect(src, now);
+    if (this.tape && now - this.tape.at >= this.tape.gap) { const j = this.tape; j.at = now; j.list.push(this.gray(this.hands, src, this.hw, this.hh)); if (j.list.length >= j.count) { this.tape = null; j.done(j.list); } }
+    if (this.wantBody) { this.wantBody = false; const g = this.gone; this.gone = false; this.measure(src); this.gone = g; }
     if (this.hasRoom) {
       if (this.frame++ % 6 === 0 && !(this.gone && this.p === 1)) this.matchLight(src);
       const [m0, m1, b0, b1] = this.m; this.m[0] = m1; this.m[1] = m0;
@@ -258,8 +272,8 @@ class SnapEngine {
       if (this.snapNow || !this.gone) { this.run(this.pCopy, this.shot, { src: this.cam }); this.run(this.pCopy, this.shotMask, { src: b1 }); this.snapNow = false; }
       if (this.onPose) this.watch(src, now);
       if (this.q < 1 && this.kind === 'portal') {
-        this.q = Math.min(1, this.q + dt / 2.6); this.p = this.gone ? 1 : 0; const v = { cam: this.cam, room: this.room, gain: this.gain, q: this.q, back: this.gone ? 0 : 1, time, body: this.body, res: [this.w, this.h] };
-        this.run(this.pPortal, null, v); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); this.run(this.pSpark, null, v, 2600 * 6, true); gl.disable(gl.BLEND); return;
+        this.q = Math.min(1, this.q + dt / SNAP_PORTAL_SECONDS); this.p = this.gone ? 1 : 0; const v = { cam: this.cam, room: this.room, gain: this.gain, q: this.q, back: this.gone ? 0 : 1, time, body: this.body, res: [this.w, this.h] };
+        this.run(this.pPortal, null, v); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); this.run(this.pSpark, null, v, 4400 * 6, true); gl.disable(gl.BLEND); return;
       }
       if (this.q < 1) {
         this.q = Math.min(1, this.q + dt / 2.1); const go = Math.min(1, Math.max(0, (this.q - .14) / .06)), to = this.gone ? 1 : 0; this.p = to;

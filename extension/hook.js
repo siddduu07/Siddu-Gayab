@@ -3,14 +3,14 @@
 (() => {
   const md = window.MediaDevices && MediaDevices.prototype; if (!md || !window.MediaStreamTrackProcessor || !window.MediaStreamTrackGenerator) return;
   const realGUM = md.getUserMedia, cams = new Set(), sounds = new SnapSounds();
-  let settings = null, gone = false, room = null, saving = false, note = '', ears = null, earsBusy = false, level = 0, ready;
+  let settings = null, gone = false, room = null, saving = false, note = '', taught = null, ears = null, earsBusy = false, level = 0, ready;
   const settled = new Promise(r => { ready = r; }), wait = ms => new Promise(r => setTimeout(r, ms));
-  const report = () => dispatchEvent(new CustomEvent('snapcam:state', { detail: JSON.stringify({ active: cams.size > 0, gone, hasRoom: !!room, saving, note, listening: !!ears, level }) }));
+  const report = () => dispatchEvent(new CustomEvent('snapcam:state', { detail: JSON.stringify({ active: cams.size > 0, gone, hasRoom: !!room, taught: !!taught, saving, note, listening: !!ears, level }) }));
 
   addEventListener('snapcam:cmd', e => {
     let m; try { m = JSON.parse(e.detail); } catch { return; }
-    if (m.settings) { settings = m.settings; ready(); if (!settings.enabled) setGone(false); tuneEars(); }
-    if (m.cmd === 'snap') snap(); if (m.cmd === 'ninja') snap('smoke'); if (m.cmd === 'portal') snap('portal'); if (m.cmd === 'room') saveRoom();
+    if (m.settings) { settings = m.settings; taught = settings.pose ? SnapHands.unpack(settings.pose) : null; for (const c of cams) if (c.engine) c.engine.taught = taught; ready(); if (!settings.enabled) setGone(false); tuneEars(); }
+    if (m.cmd === 'snap') snap(); if (m.cmd === 'ninja') snap('smoke'); if (m.cmd === 'portal') snap('portal'); if (m.cmd === 'room') saveRoom(); if (m.cmd === 'teach') teach();
   });
   dispatchEvent(new CustomEvent('snapcam:hello'));
 
@@ -45,6 +45,19 @@
     }
     show(note, false, 3500); report();
   }
+  /* Learns your own ninja pose, in your own light and at your own camera angle. Kept on this computer. */
+  async function teach() {
+    const cam = [...cams].pop(); if (saving || !cam || !cam.engine || !settings.enabled) return;
+    saving = true; note = ''; setGone(false); report(); const e = cam.engine, orStop = p => Promise.race([p, wait(12000).then(() => null)]);
+    show('First, sit normally. Move and talk a little.', false); await wait(1800); const calm = await orStop(e.record(16, 220));
+    for (let i = 4; i > 0; i--) { show('Now your ninja pose, both hands fully in view… ' + i, false); report(); await wait(1000); }
+    show('Hold it still…', false); const held = calm && await orStop(e.record(12, 130)); show('Learning…', false); await wait(60);
+    const T = held && SnapHands.learn(calm, held, e.hw, e.hh); saving = false;
+    if (!held) note = 'The camera stopped. Turn it on and try again.';
+    else if (!T || T.gap < .22) note = 'I could not tell the pose from sitting. Sit back so both hands are fully in view, then teach it again.';
+    else { taught = T; for (const c of cams) if (c.engine) c.engine.learned(T); dispatchEvent(new CustomEvent('snapcam:learned', { detail: SnapHands.pack(T) })); note = 'Ninja pose learned. Relax your hands, then try it.'; }
+    show(note, false, 4000); report();
+  }
   async function tuneEars() {
     const want = cams.size > 0 && settings && settings.enabled && settings.listen;
     if (ears && want) ears.setSensitivity(settings.sensitivity);
@@ -59,7 +72,7 @@
 
   /* ---------- the camera ---------- */
   function newEngine(w, h) {
-    const e = new SnapEngine(document.createElement('canvas'), w, h);
+    const e = new SnapEngine(document.createElement('canvas'), w, h); e.taught = taught;
     if (room) { e.useRoom(room); if (gone) { e.gone = true; e.p = 1; } }      // still gone if the call restarts the camera
     return e;
   }
