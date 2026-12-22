@@ -146,9 +146,9 @@ class SnapEngine {
         sm+=vec3(1.,.93,.80)*exp(-r*2.2)*exp(-q*22.)*.9; o=vec4(mix(c,sm,k),1); }`);
     // Portal: a ring of sparks is drawn around you, then shuts with you inside. Ring = radius, how much is drawn, brightness.
     const ring = `
-      uniform float q,back; uniform vec2 res;
-      vec2 mid(){ return vec2(.5*res.x/res.y,.5); }                                 // always the middle of the picture
-      vec3 ring(float t){ float R=min(.46,.46*res.x/res.y);
+      uniform float q,back; uniform vec3 spot; uniform vec2 res;
+      vec2 mid(){ return vec2(spot.x*res.x/res.y,spot.y); }                         // on your head and body
+      vec3 ring(float t){ float R=spot.z;
         if(back>.5){ float o=smoothstep(0.,.40,t); return vec3(R*o*(2.-o),1.,smoothstep(0.,.05,t)*(1.-smoothstep(.52,.80,t))); }
         float c=smoothstep(.36,.76,t); return vec3(R*(1.-c*c),smoothstep(.0,.24,t),smoothstep(0.,.04,t)*(1.-smoothstep(.75,.79,t))); }`;
     this.pPortal = this.prog(G.quad, C + ring + `in vec2 uv; out vec4 o; uniform sampler2D cam,room; uniform vec3 gain; uniform float time;
@@ -176,7 +176,7 @@ class SnapEngine {
         gl_Position=vec4(p/vec2(res.x/res.y,1.)*2.-1.,0,1); c=vec4(mix(vec3(1.,.26,.03),vec3(1.,.70,.30),fade*fade),fade*(.6+.4*h2(vec2(s,floor(time*30.))))*g.z); }`,
       `#version 300 es
       precision highp float; in vec4 c; in vec2 k; out vec4 o; void main(){ o=vec4(c.rgb*c.a*k.x*(1.-k.y*k.y*.7)*2.4,1); }`);
-    this.q = 1; this.kind = 'smoke'; this.body = [.5, .4, .3, .5]; this.hold = 0; this.armed = true; this.onPose = null;
+    this.q = 1; this.kind = 'smoke'; this.body = [.5, .4, .3, .5]; this.spot = [.5, .5, .46]; this.hold = 0; this.armed = true; this.onPose = null;
     const mw = this.mw = w >> 2, mh = this.mh = h >> 2;
     this.cam = this.tex(w, h); this.room = this.target(w, h); this.shot = this.target(w, h); this.m = [0, 1, 2, 3].map(() => this.target(mw, mh)); this.shotMask = this.target(mw, mh);
     gl.bindVertexArray(gl.createVertexArray()); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
@@ -251,12 +251,39 @@ class SnapEngine {
     if (this.gone) return; const m = this.outline(src); let x0 = 64, x1 = 0, y0 = 36, n = 0; for (let i = 0; i < 2304; i++) if (m[i]) { const x = i % 64; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, i >> 6); n++; }
     if (n > 60) this.body = [(x0 + x1 + 1) / 128, .42 * (1 - y0 / 36), Math.max(.16, (x1 - x0) / 128 * 1.2), Math.max(.3, .62 * (1 - y0 / 36))];
   }
+  /* The middle of your head and body, for the portal. Thin things such as a raised arm are left out:
+     each spot counts by how far it is from the edge of your outline. */
+  locate(src) {
+    let m = this.outline(src); const W = 64, H = 36, d = new Float32Array((W + 2) * (H + 2)), S = W + 2;
+    for (let y = 0; y < H; y++) for (let x = 0, last = -9; x < W; x++) if (m[y * W + x]) { if (x - last <= 4) for (let k = last + 1; k < x; k++) m[y * W + k] = 1; last = x; }   // close small gaps
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (m[y * W + x]) d[(y + 1) * S + x + 1] = 99;
+    for (let x = 1; x <= W; x++) d[(H + 1) * S + x] = m[(H - 1) * W + x - 1] ? 99 : 0;                 // you go on below the picture
+    const low = (i, j, c) => { if (d[j] + c < d[i]) d[i] = d[j] + c; };
+    for (let y = 1; y <= H + 1; y++) for (let x = 1; x <= W; x++) { const i = y * S + x; low(i, i - 1, 1); low(i, i - S, 1); low(i, i - S - 1, 1.4); low(i, i - S + 1, 1.4); }
+    for (let y = H + 1; y >= 1; y--) for (let x = W; x >= 1; x--) { const i = y * S + x; low(i, i + 1, 1); if (y <= H) { low(i, i + S, 1); low(i, i + S + 1, 1.4); low(i, i + S - 1, 1.4); } }
+    let max = 0; for (let y = 1; y <= H; y++) for (let x = 1; x <= W; x++) max = Math.max(max, d[y * S + x]); if (max < 3) return null;
+    const thick = Math.max(2.5, max * .5); let n = 0, bx = 0, start = H, at = 32, best = 0, hx = 0, hn = 0;
+    for (let y = 1; y <= H; y++) for (let x = 1; x <= W; x++) { const v = d[y * S + x]; if (v < thick) continue; const w = v * v * v; n += w; bx += w * (x - .5); if (y < start) { start = y; best = 0; } if (y === start && v > best) { best = v; at = x; } }
+    let top = start;                                                                                 // climb from the chest through the neck to the top of the head
+    for (let y = start; y >= 1; y--) {
+      let l = at; for (const k of [0, -1, 1, -2, 2, -3, 3]) if (m[(y - 1) * W + at - 1 + k] && at + k >= 1 && at + k <= W) { l = at + k; break; }
+      if (!m[(y - 1) * W + l - 1]) break; let r = l; while (l > 1 && m[(y - 1) * W + l - 2]) l--; while (r < W && m[(y - 1) * W + r]) r++; if (r - l < 2) break;
+      let c = 0, w = 0; for (let x = l; x <= r; x++) { const v = d[y * S + x] ** 3; c += v * x; w += v; } at = Math.round(at + Math.max(-2, Math.min(2, c / w - at))); top = y - 1; hx += w * (c / w - .5); hn += w;
+    }
+    if (max > 24) return null;                                                                       // the whole picture changed, so this is not you
+    const t = Math.min(.7, Math.max(0, top / H)); return [(hx / hn * .65 + bx / n * .35) / W, Math.min(.5, Math.max(.33, (1 - t) * .52)), Math.min(.5, Math.max(.32, (1 - t) * .58))];
+  }
+  /* Keep the portal on you while it opens and shuts. */
+  follow(src, now, dt) {
+    if (this.fresh || now - (this.looked || 0) > 80) { this.looked = now; const p = this.locate(src); if (p) { if (this.fresh) this.spot = p; this.aim = p; } else if (this.fresh) this.aim = null; this.fresh = false; }
+    if (this.aim) { const k = 1 - Math.exp(-dt / .16); this.spot = this.spot.map((v, i) => v + (this.aim[i] - v) * k); }
+  }
   /* Use a pose that was just taught. Your hands are still in it, so they must relax before it works. */
   learned(T) { this.taught = T; this.armed = false; this.hold = 5; this.lastPose = null; }
   toggle(kind = 'dust') {
     if (!this.hasRoom) return false;
     if (this.q < 1) { this.q = 1; this.p = this.gone ? 1 : 0; }              // finish a running effect first
-    this.wantBody = kind !== 'dust' && !this.gone; this.gone = !this.gone; if (kind === 'dust') this.snapNow = true; else { this.kind = kind; this.q = 0; this.cross = this.p; } return true;
+    this.wantBody = kind !== 'dust' && !this.gone; this.gone = !this.gone; if (kind === 'dust') this.snapNow = true; else { this.kind = kind; this.fresh = true; this.q = 0; this.cross = this.p; } return true;
   }
   render(src, now) {
     const dt = Math.min(.05, Math.max(0, (now - this.t) / 1000)); this.t = now; const time = now / 1000, gl = this.gl;
@@ -272,7 +299,7 @@ class SnapEngine {
       if (this.snapNow || !this.gone) { this.run(this.pCopy, this.shot, { src: this.cam }); this.run(this.pCopy, this.shotMask, { src: b1 }); this.snapNow = false; }
       if (this.onPose) this.watch(src, now);
       if (this.q < 1 && this.kind === 'portal') {
-        this.q = Math.min(1, this.q + dt / SNAP_PORTAL_SECONDS); this.p = this.gone ? 1 : 0; const v = { cam: this.cam, room: this.room, gain: this.gain, q: this.q, back: this.gone ? 0 : 1, time, body: this.body, res: [this.w, this.h] };
+        this.follow(src, now, dt); this.q = Math.min(1, this.q + dt / SNAP_PORTAL_SECONDS); this.p = this.gone ? 1 : 0; const v = { cam: this.cam, room: this.room, gain: this.gain, q: this.q, back: this.gone ? 0 : 1, time, spot: this.spot, res: [this.w, this.h] };
         this.run(this.pPortal, null, v); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); this.run(this.pSpark, null, v, 4400 * 6, true); gl.disable(gl.BLEND); return;
       }
       if (this.q < 1) {

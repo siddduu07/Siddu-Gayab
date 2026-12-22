@@ -10,7 +10,7 @@ function draw() {
   $('room').disabled = $('teach').disabled = !on || !st || st.saving; $('teach').textContent = st && st.taught ? 'Teach my ninja pose again' : 'Teach my ninja pose'; $('snap').disabled = $('ninja').disabled = $('portal').disabled = !on || !st || st.saving || !st.hasRoom;
   $('room').textContent = st && st.hasRoom ? 'Retake empty room' : 'Save empty room'; $('snap').textContent = st && st.gone ? 'Snap back' : 'Snap';
   $('room').className = st && !st.hasRoom ? 'main' : ''; $('snap').className = st && st.hasRoom ? 'main' : ''; $('level').value = st ? st.level : 0;
-  $('msg').textContent = !on ? 'Snap is off. If you turn it on during a call, turn your camera off and on again.' : !st ? 'Open Google Meet, Zoom or Teams in the browser and turn on your camera. If a call was already open, reload it.'
+  $('msg').textContent = !on ? 'Snap is off. If you turn it on during a call, turn your camera off and on again.' : !st ? 'Start a call in the browser on Meet, Zoom, Teams, Instagram or Messenger and turn on your camera. If a call was already open, reload it.'
     : st.saving ? 'Follow the message on the call page.' : st.gone ? 'You’re gone. Snap again to come back.' : st.note || (st.hasRoom ? (st.taught ? 'Ready. Snap, circle your palm, or hold your ninja pose.' : 'Ready to snap or draw a portal. Teach your ninja pose to use smoke.') : 'Camera found. Save your empty room first.');
 }
 async function tick() { if (tab !== null) st = await ask(tab, {}); if (!st) [tab, st] = await find(); draw(); setTimeout(tick, 200); }
