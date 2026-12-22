@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Snap",
-  "version": "1.0.0",
-  "description": "Snap your fingers, or raise both hands, to vanish from your video call. Everything runs on this computer.",
+  "version": "1.1.0",
+  "description": "Snap your fingers, or make a hand pose, to vanish from your video call. Everything runs on this computer.",
   "minimum_chrome_version": "111",
   "permissions": ["storage"],
   "icons": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" },
@@ -10,13 +10,14 @@
   "background": { "service_worker": "background.js" },
   "content_scripts": [
     { "matches": ["https://meet.google.com/*", "https://*.zoom.us/*", "https://teams.microsoft.com/*", "https://teams.live.com/*", "https://teams.cloud.microsoft/*"],
-      "js": ["snap-engine.js", "hook.js"], "run_at": "document_start", "all_frames": true, "world": "MAIN" },
+      "js": ["snap-hands.js", "snap-engine.js", "hook.js"], "run_at": "document_start", "all_frames": true, "world": "MAIN" },
     { "matches": ["https://meet.google.com/*", "https://*.zoom.us/*", "https://teams.microsoft.com/*", "https://teams.live.com/*", "https://teams.cloud.microsoft/*"],
       "js": ["bridge.js"], "run_at": "document_start", "all_frames": true }
   ],
   "commands": {
     "snap": { "suggested_key": { "default": "Alt+Shift+S" }, "description": "Snap: vanish or come back" },
     "ninja": { "suggested_key": { "default": "Alt+Shift+N" }, "description": "Ninja smoke: vanish or come back" },
+    "portal": { "suggested_key": { "default": "Alt+Shift+P" }, "description": "Spark portal: vanish or come back" },
     "room": { "suggested_key": { "default": "Alt+Shift+R" }, "description": "Save the empty room" }
   }
 }
