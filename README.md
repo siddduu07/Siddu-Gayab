@@ -1,4 +1,4 @@
-# Snap
+# Siddu
 
 Vanish from your video call with a finger snap. A browser extension for calls in the browser: Google Meet, Zoom, Teams, Instagram, Messenger (on facebook.com or messenger.com), Snapchat, WhatsApp Web, and Discord.
 
@@ -22,7 +22,7 @@ The browser runs the extension from that folder, so don't move or delete it.
 ## Use
 
 1. Open your call in the browser and turn on your camera. Reload the page if it was already open.
-2. Click the Snap icon, press **Save empty room**, and step out of view until the countdown ends.
+2. Click the Siddu icon, press **Save empty room**, and step out of view until the countdown ends.
 3. Come back and press **Teach my ninja pose**. Follow the messages on the call page: sit normally, then hold the pose.
 4. Snap, circle your palm, or hold the pose.
 
@@ -36,7 +36,7 @@ The browser runs the extension from that folder, so don't move or delete it.
 ## Good to know
 
 - Keep the laptop still. If it moves or the light changes a lot, save the empty room again.
-- Snap listens for finger snaps while your camera is on, even if you are muted in the call. You can turn this off in the popup.
+- Siddu listens for finger snaps while your camera is on, even if you are muted in the call. You can turn this off in the popup.
 - Claps and loud typing can set it off. Lower the sensitivity in the popup.
 - Hand moves need your hands in the picture. If you sit close, raise them or sit back.
 - If the ninja pose stops working after you change place or light, teach it again.
@@ -50,3 +50,6 @@ The browser runs the extension from that folder, so don't move or delete it.
 - `extension/hook.js`: gives the call the edited camera
 - `extension/bridge.js`, `background.js`, `popup.*`: settings, shortcuts and buttons
 - `index.html`: the practice page
+- `privacy.html`: the privacy policy
+
+Siddu is an independent project. It is not made by, connected to or endorsed by any of the call services named here.
