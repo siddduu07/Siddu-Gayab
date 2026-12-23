@@ -9,7 +9,7 @@ Vanish from your video call with a finger snap. A browser extension for calls in
 
 All the effects, sounds and detection are our own code. Nothing is downloaded, and your camera and mic are processed only on your computer.
 
-**Try it without installing:** https://siddduu07.github.io/snap-vanish/
+**Try it without installing:** https://siddduu07.github.io/Siddu-Gayab/
 
 ## Install (Brave or Chrome)
 
