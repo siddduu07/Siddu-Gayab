@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "Snap",
-  "version": "1.4.0",
+  "name": "Siddu",
+  "version": "1.5.0",
   "description": "Snap your fingers, or move your hands, to vanish from your video call. Everything runs on this computer.",
   "minimum_chrome_version": "111",
   "permissions": ["storage"],

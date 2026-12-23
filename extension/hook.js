@@ -26,7 +26,7 @@
   function setGone(v, kind) { gone = v; for (const c of cams) if (c.engine && c.engine.hasRoom && c.engine.gone !== v) c.engine.toggle(kind); report(); }
   function snap(kind = 'dust') {
     if (saving || !cams.size || !settings || !settings.enabled) return;
-    if (!room) return show('Save your empty room first: open Snap in the toolbar.', false, 3500);
+    if (!room) return show('Save your empty room first: open Siddu in the toolbar.', false, 3500);
     setGone(!gone, kind); sounds.volume = settings.volume; sounds.play(kind, !gone);
   }
   async function saveRoom() {
@@ -104,7 +104,7 @@
             cam.engine.render(f, performance.now()); send = new VideoFrame(cam.engine.cv, { timestamp: f.timestamp });
           }
         } catch (err) {                      // never show the real picture by accident while you are gone
-          console.warn('[Snap]', err); cam.engine = null; send = gone ? null : f.clone();
+          console.warn('[Siddu]', err); cam.engine = null; send = gone ? null : f.clone();
         }
         f.close(); if (send) try { await writer.write(send); } catch { send.close(); if (!live.size) break; }
       }
@@ -115,7 +115,7 @@
     if (c && c.video) asked++;
     const stream = await realGUM.call(this, c); if (!c || !c.video) return stream;
     await Promise.race([settled, wait(800)]); if (settings && !settings.enabled) return stream;
-    try { for (const t of stream.getVideoTracks()) { const w = wrap(t); stream.removeTrack(t); stream.addTrack(w); } } catch (err) { trouble = String(err && err.message || err); console.warn('[Snap]', err); }
+    try { for (const t of stream.getVideoTracks()) { const w = wrap(t); stream.removeTrack(t); stream.addTrack(w); } } catch (err) { trouble = String(err && err.message || err); console.warn('[Siddu]', err); }
     report(); return stream;
   };
   // The older camera commands, and copies of a whole stream, must go through Snap as well.
